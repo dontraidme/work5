@@ -75,7 +75,7 @@ jobs:
           echo "Published ${DEB_NAME} to Nexus"
           '@ -replace "`r", ""
 
-          docker run --rm `
+          $script | docker run --rm -i `
             -v "${workDir}:/workspace" `
             -w /workspace `
             -e APT_DIST="${{ env.APT_DIST }}" `
@@ -83,7 +83,7 @@ jobs:
             -e NEXUS_HOST="$env:NEXUS_HOST" `
             -e NEXUS_USER="$env:NEXUS_USER" `
             -e NEXUS_PASSWORD="$env:NEXUS_PASSWORD" `
-            ubuntu:22.04 bash -c $script
+            ubuntu:22.04 bash -s
 
       - name: Verify install via apt in Ubuntu container
         shell: powershell
@@ -100,11 +100,11 @@ jobs:
           syspulse
           '@ -replace "`r", ""
 
-          docker run --rm `
+          $verifyScript | docker run --rm -i `
             -e NEXUS_HOST="$env:NEXUS_HOST" `
             -e APT_DIST="${{ env.APT_DIST }}" `
             -e APT_COMPONENT="${{ env.APT_COMPONENT }}" `
-            ubuntu:22.04 bash -c $verifyScript
+            ubuntu:22.04 bash -s
 
       - name: Save .deb as artifact
         if: always()
