@@ -66,14 +66,15 @@ jobs:
           DEB_NAME="${PKG}_${VER}_amd64.deb"
           dpkg-deb --build --root-owner-group "${ROOT}" "dist/${DEB_NAME}"
 
-          URL="http://${NEXUS_HOST}:8081/repository/syspulse/deb/binary/${APT_DIST}/${APT_COMPONENT}/syspulse/binary/amd64/${DEB_NAME}"
+          URL="http://${NEXUS_HOST}:8081/repository/syspulse/"
           curl --fail --silent --show-error \
             --user "${NEXUS_USER}:${NEXUS_PASSWORD}" \
             -H "Content-Type: application/vnd.debian.binary-package" \
             --upload-file "dist/${DEB_NAME}" \
             "${URL}"
           echo "Published ${DEB_NAME} to Nexus"
-          '@ -replace "`r", ""
+          sleep 3
+          '@ -replace "`r`n", "`n" -replace "`r", "`n"
 
           $script | docker run --rm -i `
             -v "${workDir}:/workspace" `
@@ -98,7 +99,7 @@ jobs:
           dpkg -s syspulse | grep -E "^(Package|Version|Architecture)"
           syspulse --version
           syspulse
-          '@ -replace "`r", ""
+          '@ -replace "`r`n", "`n" -replace "`r", "`n"
 
           $verifyScript | docker run --rm -i `
             -e NEXUS_HOST="$env:NEXUS_HOST" `
