@@ -40,44 +40,6 @@ jobs:
           NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
         run: |
           $workDir = (Get-Location).Path
-          $script = @'
-          set -euo pipefail
-          apt-get update -qq && apt-get install -y -qq curl dpkg-dev >/dev/null
-
-          PKG=syspulse
-          VER=$(grep -oP 'const Version = "\K[0-9.]+' main.go)
-          ROOT=build/${PKG}_${VER}
-          mkdir -p "${ROOT}/DEBIAN" "${ROOT}/usr/bin"
-          cp dist/syspulse "${ROOT}/usr/bin/${PKG}"
-          chmod 755 "${ROOT}/usr/bin/${PKG}"
-
-          cat > "${ROOT}/DEBIAN/control" <<EOC
-          Package: ${PKG}
-          Version: ${VER}
-          Section: utils
-          Priority: optional
-          Architecture: amd64
-          Maintainer: DevOps Team <devops@example.com>
-          Description: Lightweight CLI tool for a system health snapshot
-           Reads /proc and reports uptime, load average and memory info.
-          Depends: libc6 (>= 2.17)
-          EOC
-
-          DEB_NAME="${PKG}_${VER}_amd64.deb"
-          dpkg-deb --build --root-owner-group "${ROOT}" "dist/${DEB_NAME}"
-
-          curl --fail --silent --show-error \
-            -X POST \
-            --user "${NEXUS_USER}:${NEXUS_PASSWORD}" \
-            -H "Content-Type: multipart/form-data" \
-            --data-binary "@dist/${DEB_NAME}" \
-            "http://${NEXUS_HOST}:8081/repository/syspulse/"
-          echo "Published ${DEB_NAME} to Nexus"
-          sleep 3
-          '@ -replace "`r`n", "`n" -replace "`r", "`n"
-
-          [System.IO.File]::WriteAllText("$workDir/build_step.sh", $script, (New-Object System.Text.UTF8Encoding $false))
-
           docker run --rm `
             -v "${workDir}:/workspace" `
             -w /workspace `
@@ -86,7 +48,7 @@ jobs:
             -e NEXUS_HOST="$env:NEXUS_HOST" `
             -e NEXUS_USER="$env:NEXUS_USER" `
             -e NEXUS_PASSWORD="$env:NEXUS_PASSWORD" `
-            ubuntu:22.04 bash /workspace/build_step.sh
+            ubuntu:22.04 bash /workspace/scripts/package-and-publish.sh
 
       - name: Verify install via apt in Ubuntu container
         shell: powershell
@@ -94,24 +56,12 @@ jobs:
           NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
         run: |
           $workDir = (Get-Location).Path
-          $verifyScript = @'
-          set -euo pipefail
-          echo "deb [trusted=yes] http://${NEXUS_HOST}:8081/repository/syspulse/ ${APT_DIST} ${APT_COMPONENT}" > /etc/apt/sources.list.d/syspulse.list
-          apt-get update
-          apt-get install -y syspulse
-          dpkg -s syspulse | grep -E "^(Package|Version|Architecture)"
-          syspulse --version
-          syspulse
-          '@ -replace "`r`n", "`n" -replace "`r", "`n"
-
-          [System.IO.File]::WriteAllText("$workDir/verify_step.sh", $verifyScript, (New-Object System.Text.UTF8Encoding $false))
-
           docker run --rm `
             -v "${workDir}:/workspace" `
             -e NEXUS_HOST="$env:NEXUS_HOST" `
             -e APT_DIST="${{ env.APT_DIST }}" `
             -e APT_COMPONENT="${{ env.APT_COMPONENT }}" `
-            ubuntu:22.04 bash /workspace/verify_step.sh
+            ubuntu:22.04 bash /workspace/scripts/verify-install.sh
 
       - name: Save .deb as artifact
         if: always()
